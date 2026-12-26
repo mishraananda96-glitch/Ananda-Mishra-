@@ -1,0 +1,8 @@
+{
+  "name": "CholoRider",
+  "description": "Delivery partner rider app for live orders, shift tracking, pickup-to-drop routes, and daily earnings.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

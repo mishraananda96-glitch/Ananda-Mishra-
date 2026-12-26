@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">CholoRider</string>
+    <string name="cd_brand_logo">CholoRider logo</string>
+    <string name="cd_go_online">Toggle shift online or offline</string>
+    <string name="cd_add_delivery">Add new delivery job</string>
+    <string name="cd_navigate_maps">Open location in maps</string>
+    <string name="cd_call_customer">Call customer</string>
+</resources>

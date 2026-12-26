@@ -1,0 +1,202 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidVehicleType(val) {
+      return val is string && val in ['BIKE', 'SCOOTER', 'EV', 'BICYCLE'];
+    }
+
+    function isValidCurrency(val) {
+      return val is string && val in ['₹', '৳', '$'];
+    }
+
+    function isValidOrderStatus(val) {
+      return val is string && val in ['AVAILABLE', 'ASSIGNED', 'AT_PICKUP', 'PICKED_UP', 'DELIVERED', 'CANCELLED'];
+    }
+
+    function isValidPaymentMode(val) {
+      return val is string && val in ['PREPAID', 'COD'];
+    }
+
+    function isValidRiderProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() <= 120 &&
+             data.phone is string && data.phone.size() <= 24 &&
+             isValidVehicleType(data.vehicleType) &&
+             data.vehicleNumber is string && data.vehicleNumber.size() <= 24 &&
+             data.zone is string && data.zone.size() <= 80 &&
+             isValidCurrency(data.currencySymbol) &&
+             data.dailyTarget is number && data.dailyTarget >= 100 && data.dailyTarget <= 100000 &&
+             data.online is bool &&
+             data.shiftStartedAtMs is int && data.shiftStartedAtMs >= 0 &&
+             data.rating is number && data.rating >= 0 && data.rating <= 5 &&
+             data.acceptanceRate is int && data.acceptanceRate >= 0 && data.acceptanceRate <= 100 &&
+             data.totalDeliveries is int && data.totalDeliveries >= 0 && data.totalDeliveries <= 1000000 &&
+             data.totalEarnings is number && data.totalEarnings >= 0 && data.totalEarnings <= 100000000 &&
+             data.totalDistanceKm is number && data.totalDistanceKm >= 0 && data.totalDistanceKm <= 10000000 &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDeliveryOrder(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.orderCode is string && data.orderCode.size() >= 3 && data.orderCode.size() <= 20 &&
+             isValidOrderStatus(data.status) &&
+             data.merchantName is string && data.merchantName.size() >= 1 && data.merchantName.size() <= 100 &&
+             data.pickupAddress is string && data.pickupAddress.size() >= 1 && data.pickupAddress.size() <= 200 &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80 &&
+             data.customerPhone is string && data.customerPhone.size() <= 24 &&
+             data.dropAddress is string && data.dropAddress.size() >= 1 && data.dropAddress.size() <= 200 &&
+             data.itemSummary is string && data.itemSummary.size() >= 1 && data.itemSummary.size() <= 200 &&
+             data.itemCount is int && data.itemCount >= 1 && data.itemCount <= 50 &&
+             data.distanceKm is number && data.distanceKm >= 0.1 && data.distanceKm <= 150 &&
+             data.baseFare is number && data.baseFare >= 0 && data.baseFare <= 50000 &&
+             data.bonusAmount is number && data.bonusAmount >= 0 && data.bonusAmount <= 20000 &&
+             data.tipAmount is number && data.tipAmount >= 0 && data.tipAmount <= 20000 &&
+             data.totalPayout is number && data.totalPayout >= 0 && data.totalPayout <= 90000 &&
+             isValidPaymentMode(data.paymentMode) &&
+             data.codAmount is number && data.codAmount >= 0 && data.codAmount <= 50000 &&
+             data.otpCode is string && data.otpCode.size() >= 4 && data.otpCode.size() <= 6 && data.otpCode.matches('^[0-9]+$') &&
+             data.etaMinutes is int && data.etaMinutes >= 1 && data.etaMinutes <= 180 &&
+             data.completedDayKey is string && data.completedDayKey.size() <= 16 &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+             (!('cancelReason' in data) || (data.cancelReason is string && data.cancelReason.size() <= 200)) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isAllowedStatusTransition(oldStatus, newStatus) {
+      return (oldStatus == 'AVAILABLE' && (newStatus == 'ASSIGNED' || newStatus == 'CANCELLED')) ||
+             (oldStatus == 'ASSIGNED' && (newStatus == 'AT_PICKUP' || newStatus == 'CANCELLED')) ||
+             (oldStatus == 'AT_PICKUP' && (newStatus == 'PICKED_UP' || newStatus == 'CANCELLED')) ||
+             (oldStatus == 'PICKED_UP' && (newStatus == 'DELIVERED' || newStatus == 'CANCELLED'));
+    }
+
+    function isTerminalStatus(status) {
+      return status == 'DELIVERED' || status == 'CANCELLED';
+    }
+
+    // --- Rider Profile (PII strictly owner-only) ---
+    match /riders/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'email', 'phone',
+                         'vehicleType', 'vehicleNumber', 'zone', 'currencySymbol',
+                         'dailyTarget', 'online', 'shiftStartedAtMs',
+                         'rating', 'acceptanceRate', 'totalDeliveries',
+                         'totalEarnings', 'totalDistanceKm', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'phone',
+                         'vehicleType', 'vehicleNumber', 'zone', 'currencySymbol',
+                         'dailyTarget', 'online', 'shiftStartedAtMs',
+                         'rating', 'acceptanceRate', 'totalDeliveries',
+                         'totalEarnings', 'totalDistanceKm', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       isValidRiderProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidRiderProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action: Update shift online/offline toggle
+                         incoming().diff(existing()).affectedKeys().hasOnly(['online', 'shiftStartedAtMs', 'updatedAt']) ||
+                         // Action: Update rider profile & vehicle settings
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'displayName', 'phone', 'vehicleType', 'vehicleNumber',
+                           'zone', 'currencySymbol', 'dailyTarget', 'updatedAt'
+                         ]) ||
+                         // Action: Increment cumulative delivery metrics upon completing an order
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'totalDeliveries', 'totalEarnings', 'totalDistanceKm', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // --- Deliveries Subcollection ---
+      match /deliveries/{deliveryId} {
+        allow get: if isOwner(userId) && isValidId(deliveryId);
+        // Subcollection list uses path wildcard only (no existing() reference for empty collections)
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(deliveryId) &&
+                         incoming().userId == userId &&
+                         incoming().keys().hasAll([
+                           'userId', 'orderCode', 'status', 'merchantName', 'pickupAddress',
+                           'customerName', 'customerPhone', 'dropAddress', 'itemSummary',
+                           'itemCount', 'distanceKm', 'baseFare', 'bonusAmount', 'tipAmount',
+                           'totalPayout', 'paymentMode', 'codAmount', 'otpCode', 'etaMinutes',
+                           'completedDayKey', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'orderCode', 'status', 'merchantName', 'pickupAddress',
+                           'customerName', 'customerPhone', 'dropAddress', 'itemSummary',
+                           'itemCount', 'distanceKm', 'baseFare', 'bonusAmount', 'tipAmount',
+                           'totalPayout', 'paymentMode', 'codAmount', 'otpCode', 'etaMinutes',
+                           'completedDayKey', 'notes', 'cancelReason', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp &&
+                         incoming().createdAt <= request.time &&
+                         isValidDeliveryOrder(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(deliveryId) &&
+                         isValidDeliveryOrder(incoming()) &&
+                         !isTerminalStatus(existing().status) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt && (
+                           // Action: Advance or cancel order status
+                           (
+                             isAllowedStatusTransition(existing().status, incoming().status) &&
+                             incoming().diff(existing()).affectedKeys().hasOnly([
+                               'status', 'completedDayKey', 'cancelReason', 'updatedAt'
+                             ])
+                           ) ||
+                           // Action: Add/adjust tip or customer notes while order is active
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'tipAmount', 'totalPayout', 'notes', 'customerPhone', 'updatedAt'
+                           ])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(deliveryId);
+      }
+    }
+  }
+}

@@ -1,0 +1,248 @@
+{
+  "entities": {
+    "RiderProfile": {
+      "title": "RiderProfile",
+      "description": "Authenticated delivery partner profile, vehicle details, preferences, shift status, and cumulative metrics.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the rider (immutable)."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Rider full display name (1..80 chars)."
+        },
+        "email": {
+          "type": "string",
+          "description": "Rider email address from Google Sign-In."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Rider contact phone number."
+        },
+        "vehicleType": {
+          "type": "string",
+          "enum": ["BIKE", "SCOOTER", "EV", "BICYCLE"],
+          "description": "Type of delivery vehicle."
+        },
+        "vehicleNumber": {
+          "type": "string",
+          "description": "Vehicle registration identifier."
+        },
+        "zone": {
+          "type": "string",
+          "description": "Primary delivery zone or city area."
+        },
+        "currencySymbol": {
+          "type": "string",
+          "enum": ["₹", "৳", "$"],
+          "description": "Preferred display currency symbol."
+        },
+        "dailyTarget": {
+          "type": "number",
+          "description": "Rider daily earnings goal."
+        },
+        "online": {
+          "type": "boolean",
+          "description": "Whether the rider is currently online for shift."
+        },
+        "shiftStartedAtMs": {
+          "type": "integer",
+          "description": "Epoch millis when current shift started, or 0 if offline."
+        },
+        "rating": {
+          "type": "number",
+          "description": "Average rider rating (0.0..5.0)."
+        },
+        "acceptanceRate": {
+          "type": "integer",
+          "description": "Order acceptance rate percentage (0..100)."
+        },
+        "totalDeliveries": {
+          "type": "integer",
+          "description": "Total completed deliveries count."
+        },
+        "totalEarnings": {
+          "type": "number",
+          "description": "Cumulative earnings across completed deliveries."
+        },
+        "totalDistanceKm": {
+          "type": "number",
+          "description": "Cumulative distance covered in kilometers."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp() on creation (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp() on updates."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "email",
+        "phone",
+        "vehicleType",
+        "vehicleNumber",
+        "zone",
+        "currencySymbol",
+        "dailyTarget",
+        "online",
+        "shiftStartedAtMs",
+        "rating",
+        "acceptanceRate",
+        "totalDeliveries",
+        "totalEarnings",
+        "totalDistanceKm",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DeliveryOrder": {
+      "title": "DeliveryOrder",
+      "description": "A delivery job assigned to or managed by a delivery partner rider.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner rider UID (immutable)."
+        },
+        "orderCode": {
+          "type": "string",
+          "description": "Short display code like CR-4821."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["AVAILABLE", "ASSIGNED", "AT_PICKUP", "PICKED_UP", "DELIVERED", "CANCELLED"],
+          "description": "Lifecycle status of the delivery order."
+        },
+        "merchantName": {
+          "type": "string",
+          "description": "Pickup merchant or store name."
+        },
+        "pickupAddress": {
+          "type": "string",
+          "description": "Pickup location address."
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Drop-off recipient name."
+        },
+        "customerPhone": {
+          "type": "string",
+          "description": "Drop-off recipient contact number."
+        },
+        "dropAddress": {
+          "type": "string",
+          "description": "Drop-off destination address."
+        },
+        "itemSummary": {
+          "type": "string",
+          "description": "Brief description of items in parcel."
+        },
+        "itemCount": {
+          "type": "integer",
+          "description": "Number of items in the order (1..50)."
+        },
+        "distanceKm": {
+          "type": "number",
+          "description": "Estimated trip distance in kilometers."
+        },
+        "baseFare": {
+          "type": "number",
+          "description": "Base delivery fee."
+        },
+        "bonusAmount": {
+          "type": "number",
+          "description": "Surge or distance bonus."
+        },
+        "tipAmount": {
+          "type": "number",
+          "description": "Customer tip amount."
+        },
+        "totalPayout": {
+          "type": "number",
+          "description": "Sum of base fare, bonus, and tip."
+        },
+        "paymentMode": {
+          "type": "string",
+          "enum": ["PREPAID", "COD"],
+          "description": "Prepaid or Cash on Delivery."
+        },
+        "codAmount": {
+          "type": "number",
+          "description": "Cash to collect if COD, else 0."
+        },
+        "otpCode": {
+          "type": "string",
+          "description": "4-6 digit numeric handoff verification code."
+        },
+        "etaMinutes": {
+          "type": "integer",
+          "description": "Estimated delivery time in minutes."
+        },
+        "completedDayKey": {
+          "type": "string",
+          "description": "YYYY-MM-DD local date when delivered, or empty string before completion."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional drop-off or handling instructions."
+        },
+        "cancelReason": {
+          "type": "string",
+          "description": "Optional reason when order is cancelled."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp() on creation (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written via FieldValue.serverTimestamp() on updates."
+        }
+      },
+      "required": [
+        "userId",
+        "orderCode",
+        "status",
+        "merchantName",
+        "pickupAddress",
+        "customerName",
+        "customerPhone",
+        "dropAddress",
+        "itemSummary",
+        "itemCount",
+        "distanceKm",
+        "baseFare",
+        "bonusAmount",
+        "tipAmount",
+        "totalPayout",
+        "paymentMode",
+        "codAmount",
+        "otpCode",
+        "etaMinutes",
+        "completedDayKey",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/riders/{userId}": {
+      "schema": { "$ref": "#/entities/RiderProfile" },
+      "description": "Private rider profile, shift state, preferences, and lifetime earnings metrics owned strictly by userId."
+    },
+    "/riders/{userId}/deliveries/{deliveryId}": {
+      "schema": { "$ref": "#/entities/DeliveryOrder" },
+      "description": "User-scoped delivery orders queue, active trips, and completed/cancelled history."
+    }
+  }
+}
